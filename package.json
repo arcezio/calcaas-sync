@@ -1,6 +1,6 @@
 {
   "name": "calcaas-sync",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Push your real AI-tool token usage to your Calcaas dashboard. A thin, privacy-preserving wrapper around ccusage.",
   "keywords": [
     "claude-code",
@@ -43,7 +43,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "ccusage": "^20.0.0"
+    "ccusage": "^20.1.4"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

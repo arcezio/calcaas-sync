@@ -42,9 +42,15 @@ export async function fetchDailyRaw(options: FetchDailyOptions = {}): Promise<un
   return runJson(process.execPath, args);
 }
 
+// ccusage >= 20.1.0 sends its author a daily usage ping unless told not to.
+// calcaas-sync promises that only daily aggregates leave the machine, so opt out.
+export function ccusageEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return { ...base, CCUSAGE_TELEMETRY_DISABLED: '1' };
+}
+
 function runJson(cmd: string, args: string[]): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { windowsHide: true });
+    const child = spawn(cmd, args, { windowsHide: true, env: ccusageEnv() });
     let out = '';
     let err = '';
     child.stdout.on('data', (d) => {

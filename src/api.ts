@@ -1,4 +1,5 @@
 import type { NormalizedRecord } from './normalize.js';
+import { installedVersion } from './version.js';
 
 export interface PushOptions {
   endpoint: string;
@@ -55,6 +56,7 @@ async function postWithRetry(
         body: JSON.stringify({
           deviceLabel: opts.deviceLabel,
           source: opts.source ?? 'ccusage',
+          cliVersion: installedVersion(),
           records,
         }),
       });

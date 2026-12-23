@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 // dist/cli.js sits next to this compiled module.
-const cliEntry = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cli.js');
+export const cliEntry = path.join(path.dirname(fileURLToPath(import.meta.url)), 'cli.js');
 function windowsStartupDir() {
     const appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
     return path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');

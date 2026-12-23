@@ -1,3 +1,4 @@
+import { installedVersion } from './version.js';
 class FatalPushError extends Error {
 }
 /** POST records to the ingest endpoint in batches, with retry/backoff per batch. */
@@ -29,6 +30,7 @@ async function postWithRetry(records, opts, retries) {
                 body: JSON.stringify({
                     deviceLabel: opts.deviceLabel,
                     source: opts.source ?? 'ccusage',
+                    cliVersion: installedVersion(),
                     records,
                 }),
             });

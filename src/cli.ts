@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import { spawn, spawnSync } from 'node:child_process';
 import os from 'node:os';
+import path from 'node:path';
 import * as readline from 'node:readline';
 import {
   loadConfig,
@@ -17,8 +19,10 @@ import {
   enableAutostart,
   disableAutostart,
   autostartTarget,
+  cliEntry,
   startWatchDetached,
 } from './autostart.js';
+import { fetchLatestVersion, installedVersion, isOlder } from './version.js';
 import fs from 'node:fs';
 
 type Flags = Record<string, string | boolean>;
@@ -153,22 +157,66 @@ async function cmdPush(flags: Flags): Promise<void> {
   await runPushOnce(cfg, str(flags, 'since'));
 }
 
-async function cmdWatch(flags: Flags): Promise<void> {
+function cmdWatch(flags: Flags): void {
   const cfg = requireConfig();
   const interval = Number(str(flags, 'interval')) || cfg.intervalMinutes || 60;
   const since = str(flags, 'since');
   log(`Watching — syncing every ${interval} min as device "${cfg.deviceLabel}". Ctrl+C to stop.`);
 
-  const cycle = async () => {
-    try {
-      await runPushOnce(cfg, since);
-    } catch (e) {
-      logError(`Sync cycle failed (will retry next interval): ${(e as Error).message}`);
-    }
+  // Each sync runs in its own process, so that a watcher that is already running
+  // uses the new code as soon as `calcaas-sync update` has installed it.
+  const args = [cliEntry, 'push', ...(since ? ['--since', since] : [])];
+  const cycle = () => {
+    const child = spawn(process.execPath, args, { stdio: 'inherit', windowsHide: true });
+    child.on('error', (e) => logError(`Sync could not start (will retry next interval): ${e.message}`));
+    child.on('exit', (code) => {
+      if (code !== 0) logError('Sync cycle failed (will retry next interval).');
+    });
   };
 
-  await cycle();
-  setInterval(() => void cycle(), interval * 60 * 1000);
+  cycle();
+  setInterval(cycle, interval * 60 * 1000);
+}
+
+/** Returns npm's exit code, or null when npm could not start. */
+function npmInstallGlobal(spec: string): number | null {
+  const args = ['install', '-g', spec];
+  if (process.platform !== 'win32') return spawnSync('npm', args, { stdio: 'inherit' }).status;
+  // On Windows npm is a .cmd file, and cmd.exe does not find it when PATH has a
+  // stray quote. Run the npm that comes with Node directly where possible.
+  const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  return fs.existsSync(npmCli)
+    ? spawnSync(process.execPath, [npmCli, ...args], { stdio: 'inherit' }).status
+    : spawnSync(`npm ${args.join(' ')}`, { shell: true, stdio: 'inherit' }).status;
+}
+
+async function cmdUpdate(): Promise<void> {
+  const current = installedVersion();
+  const latest = await fetchLatestVersion();
+  if (!isOlder(current, latest)) {
+    log(`calcaas-sync ${current} is up to date.`);
+    return;
+  }
+  if (!cliEntry.split(path.sep).includes('node_modules')) {
+    throw new Error(`This copy runs from ${path.dirname(cliEntry)}, not from npm. Update it with git.`);
+  }
+
+  log(`Updating calcaas-sync ${current} → ${latest}…`);
+  if (npmInstallGlobal(`calcaas-sync@${latest}`) !== 0) {
+    throw new Error(`npm could not install the update. Try: npm install -g calcaas-sync@${latest}`);
+  }
+  if (installedVersion() !== latest) {
+    throw new Error(
+      `npm installed ${latest}, but this command still runs ${current} from ${path.dirname(cliEntry)}. ` +
+        'Update it with the package manager that you installed it with.',
+    );
+  }
+  log(`Updated to ${latest}. A running watcher uses it from its next sync.`);
+
+  // Sync once with the new code, so that the dashboard shows the new version now.
+  if (loadConfig().apiKey) {
+    spawnSync(process.execPath, [cliEntry, 'push'], { stdio: 'inherit', windowsHide: true });
+  }
 }
 
 function cmdEnable(): void {
@@ -193,8 +241,12 @@ function cmdDisable(): void {
   log('A watcher already running in the background keeps going until reboot or you end the process.');
 }
 
-function cmdStatus(): void {
+async function cmdStatus(): Promise<void> {
   const cfg = loadConfig();
+  const version = installedVersion();
+  const latest = await fetchLatestVersion().catch(() => null);
+  const update = latest && isOlder(version, latest) ? ` (${latest} is available, run \`calcaas-sync update\`)` : '';
+  log(`Version:   ${version}${update}`);
   log(`Config:    ${configPath()}${cfg.apiKey ? '' : ' (not configured — run `login`)'}`);
   if (cfg.deviceLabel) log(`Device:    ${cfg.deviceLabel}`);
   if (cfg.endpoint) log(`Endpoint:  ${cfg.endpoint}`);
@@ -215,16 +267,18 @@ function printHelp(): void {
       `  calcaas-sync login [--key cal_live_…] [--device "name"] [--endpoint URL] [--interval 60]\n` +
       `  calcaas-sync push  [--since YYYY-MM-DD]\n` +
       `  calcaas-sync watch [--interval 60] [--since YYYY-MM-DD]\n` +
-      `  calcaas-sync enable | disable | status\n\n` +
+      `  calcaas-sync enable | disable | status | update\n\n` +
       `Commands:\n` +
       `  login    Save your device key + label to ${configPath()}\n` +
       `  push     Run ccusage once, normalize, and upload daily aggregates\n` +
       `  watch    Run push now and then on an interval (default hourly)\n` +
       `  enable   Auto-start a hidden background watcher at every login (survives reboot)\n` +
       `  disable  Remove the autostart entry\n` +
-      `  status   Show config, autostart state, and log-file location\n\n` +
+      `  status   Show version, config, autostart state, and log-file location\n` +
+      `  update   Install the newest version from npm\n\n` +
       `Privacy: only numeric daily aggregates (tokens, model name, date, cost) are\n` +
-      `uploaded. Prompt and response content never leave your machine.\n`,
+      `uploaded, plus the version of calcaas-sync. Prompt and response content never\n` +
+      `leave your machine.\n`,
   );
 }
 
@@ -238,7 +292,7 @@ try {
       await cmdPush(flags);
       break;
     case 'watch':
-      await cmdWatch(flags);
+      cmdWatch(flags);
       break;
     case 'enable':
       cmdEnable();
@@ -247,7 +301,10 @@ try {
       cmdDisable();
       break;
     case 'status':
-      cmdStatus();
+      await cmdStatus();
+      break;
+    case 'update':
+      await cmdUpdate();
       break;
     case 'help':
     case '--help':

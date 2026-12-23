@@ -8,7 +8,8 @@ Push your **real** AI-tool token usage to your [Calcaas](https://calcaas.com) da
 you get a cloud dashboard of your usage **per tool, per model, per device, over time**.
 
 > **Privacy:** only numeric aggregates leave your machine — date, model name, token counts,
-> and ccusage's cost estimate. **No prompt or response content is ever read or transmitted.**
+> and ccusage's cost estimate, plus the version of calcaas-sync.
+> **No prompt or response content is ever read or transmitted.**
 
 ## Prerequisites
 
@@ -96,6 +97,16 @@ Because there's no visible window, output is written to a log file you can tail 
 > `enable` requires you to have run `login` first. To stop it, run `calcaas-sync disable`
 > (removes the autostart entry; a watcher already running keeps going until the next reboot
 > or until you end the `node` process).
+
+### 4. Update
+
+```bash
+calcaas-sync update              # install the newest version from npm
+```
+
+A watcher that is already running uses the new version from its next sync. Versions up to 0.3.1 do
+not have this command: run `npm install -g calcaas-sync@latest` once instead. The Calcaas dashboard
+shows which devices have an old version.
 
 ## Running `watch` as a background service (other platforms / manual setups)
 

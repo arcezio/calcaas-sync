@@ -1,0 +1,87 @@
+name: Update ccusage
+
+# Once a week: if ccusage has a newer version, install it, test it, release a
+# new calcaas-sync patch version and hand it to publish.yml.
+on:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the release commit and tag
+  actions: write # start publish.yml
+
+concurrency:
+  group: update-ccusage
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: npm ci
+
+      - run: npm test
+
+      # Only versions that are at least 3 days old, and never a new major.
+      - id: pick
+        run: node scripts/pick-ccusage.mjs >> "$GITHUB_OUTPUT"
+
+      - name: Install and test the new ccusage
+        if: steps.pick.outputs.target != ''
+        env:
+          TARGET: ${{ steps.pick.outputs.target }}
+        run: |
+          npm install "ccusage@$TARGET" --save-prefix='^'
+          test "$(node -p "require('./node_modules/ccusage/package.json').version")" = "$TARGET"
+          npm audit signatures
+          npm version patch --no-git-tag-version
+          npm run build
+          npm test
+
+      - name: Release
+        if: steps.pick.outputs.target != ''
+        env:
+          TARGET: ${{ steps.pick.outputs.target }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json dist
+          git commit -m "chore: update ccusage to $TARGET ($VERSION)"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:main "v$VERSION"
+
+      # A tag pushed by a workflow does not start other workflows, so start
+      # publish.yml here. Runs every week, so a failed publish is retried.
+      - name: Publish if npm does not have this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ -n "$(npm view "calcaas-sync@$VERSION" version 2>/dev/null)" ]; then
+            echo "calcaas-sync $VERSION is already on npm."
+          elif [ -z "$(git ls-remote --tags origin "v$VERSION")" ]; then
+            echo "::warning::$VERSION has no tag v$VERSION, so it is not published."
+          else
+            gh workflow run publish.yml --ref "v$VERSION"
+            echo "Started publish.yml for v$VERSION."
+          fi
+
+      # Fail on purpose: GitHub then emails the owner. A new major needs a person.
+      - name: Report a new major version
+        if: steps.pick.outputs.newer_major != ''
+        env:
+          MAJOR: ${{ steps.pick.outputs.newer_major }}
+        run: |
+          echo "::error::ccusage $MAJOR is a new major version. Update it by hand."
+          exit 1

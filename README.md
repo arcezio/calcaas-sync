@@ -167,12 +167,8 @@ Publishing is automated by [`.github/workflows/publish.yml`](.github/workflows/p
 **push a `v*` git tag and that version goes to npm** (build → test → `npm publish`
 with provenance). The tag must match `version` in `package.json`, or the job fails.
 
-One-time setup:
-
-1. Create an npm **automation** access token (npmjs.com → Access Tokens → Generate →
-   *Automation*).
-2. Add it to the repo as a secret named `NPM_TOKEN`
-   (`gh secret set NPM_TOKEN`, or GitHub → Settings → Secrets → Actions).
+npm trusts that workflow directly (npmjs.com → package → Settings → Trusted Publisher), so no
+npm token is needed.
 
 Each release:
 
@@ -183,6 +179,13 @@ git push --follow-tags   # pushes the commit and the tag → workflow publishes 
 
 (You can also trigger the workflow manually from the **Actions** tab via
 `workflow_dispatch` — it publishes whatever version is in `package.json`.)
+
+### Automatic ccusage updates
+
+[`.github/workflows/update-ccusage.yml`](.github/workflows/update-ccusage.yml) runs every Monday.
+If ccusage has a newer version, it installs it, runs the tests and releases a new patch version of
+calcaas-sync. It waits until a ccusage version is 3 days old, and it never installs a new major
+version: it fails instead, so that you get an email from GitHub.
 
 ## License
 

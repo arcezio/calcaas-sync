@@ -7,9 +7,11 @@ Push your **real** AI-tool token usage to your [Calcaas](https://calcaas.com) da
 **numeric** daily token aggregates it produces, and uploads them to your Calcaas account so
 you get a cloud dashboard of your usage **per tool, per model, per device, over time**.
 
-> **Privacy:** only numeric aggregates leave your machine — date, model name, token counts,
-> and ccusage's cost estimate, plus the version of calcaas-sync.
-> **No prompt or response content is ever read or transmitted.**
+> **Privacy:** only daily totals leave your machine — date, tool name, model name, token counts
+> and ccusage's cost estimate, plus your device label (the computer's hostname unless you choose
+> another one) and the version of calcaas-sync.
+> ccusage reads your AI tools' log files on your machine to count the tokens.
+> **Prompt and response content is never uploaded.**
 
 ## Prerequisites
 

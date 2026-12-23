@@ -1,8 +1,8 @@
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-// Default ingest endpoint — the Calcaas usage-ingest Edge Function (project ref
-// matches supabaseClient.ts in the Calcaas app). Override per-device with --endpoint.
+// Default ingest endpoint of the Calcaas dashboard. This URL is public: every
+// upload is authenticated by the device key. Override per-device with --endpoint.
 export const DEFAULT_ENDPOINT = 'https://cfscgdfhtylxshkztrur.supabase.co/functions/v1/usage-ingest';
 const CONFIG_DIR = path.join(os.homedir(), '.calcaas');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');

@@ -1,8 +1,5 @@
-// Pure, dependency-free ccusage → wire-contract normalizer.
-// This is the calcaas-sync copy of the canonical logic in the Calcaas repo
-// (lib/usage-transform.ts) — kept byte-compatible so both ends agree on the
-// snake_case contract the usage-ingest Edge Function expects. Unit-tested in
-// test/normalize.test.ts.
+// Pure, dependency-free converter from ccusage's report to the snake_case records
+// that the Calcaas ingest endpoint expects. Unit-tested in test/normalize.test.ts.
 
 export interface NormalizedRecord {
   tool: string;

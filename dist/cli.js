@@ -242,9 +242,9 @@ function printHelp() {
         `  disable  Remove the autostart entry\n` +
         `  status   Show version, config, autostart state, and log-file location\n` +
         `  update   Install the newest version from npm\n\n` +
-        `Privacy: only numeric daily aggregates (tokens, model name, date, cost) are\n` +
-        `uploaded, plus the version of calcaas-sync. Prompt and response content never\n` +
-        `leave your machine.\n`);
+        `Privacy: only daily totals (date, tool, model name, tokens, cost) are uploaded,\n` +
+        `plus your device label (default: hostname) and the version of calcaas-sync.\n` +
+        `Prompt and response content never leave your machine.\n`);
 }
 try {
     const { cmd, flags } = parseArgs(process.argv.slice(2));
